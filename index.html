@@ -242,9 +242,9 @@
       <!-- Row 5: Real-World Lip Product Advisor -->
       <div class="panel-row">
         <span class="row-label">💄 My Vanity:</span>
-        <input id="vanityInput" class="smart-input" type="text" value="MARS Cherry Cola Lip Gloss, Etude Red Grapefruit Water Tint, Maybelline Berry Twist, Studiowest Velvet Rose" placeholder="Type ANY lip product from any brand (comma separated)..." />
+        <input id="vanityInput" class="smart-input" type="text" placeholder="Add your lip products (comma separated, e.g. Etude Water Tint, MARS Gloss)..." />
         <button id="aiMatchBtn" class="action-btn" onclick="matchVanityWithAI()">🧠 Pick My Lip</button>
-        <div id="vanityResult" class="sub-feedback" style="color: #ffd6e7;">Ready — click "Pick My Lip" to get your best real-world vanity match!</div>
+        <div id="vanityResult" class="sub-feedback" style="color: #ffd6e7;">Add the lip products you own above, then click "Pick My Lip"!</div>
       </div>
     </div>
 
@@ -616,7 +616,10 @@
         setShade(recLiner);
         setBlushShade(recBlush);
       }
-      matchVanityWithAI();
+
+      if (document.getElementById("vanityInput").value.trim()) {
+        matchVanityWithAI();
+      }
     }
 
     async function matchVanityWithAI() {
@@ -624,7 +627,7 @@
       const outfitText = outfitInput.value.trim() || "casual neutral top";
 
       if (!rawText) {
-        vanityResult.innerText = "Type at least one lip product in your vanity above!";
+        vanityResult.innerText = "Add the lip products you own above, then click \"Pick My Lip\"!";
         return;
       }
 
@@ -779,7 +782,10 @@ Task:
       } else {
         setStyleMode("auto"); setBlushMode("auto"); setBlushShade("auto");
       }
-      matchVanityWithAI();
+
+      if (document.getElementById("vanityInput").value.trim()) {
+        matchVanityWithAI();
+      }
     }
 
     function setStyleMode(mode) {
@@ -1155,8 +1161,6 @@ Task:
         statusText.innerText = "No face detected in camera frame.";
       }
     });
-
-    runOfflineVanityFallback(document.getElementById("vanityInput").value);
 
     async function startPixelGlitz() {
       try {
