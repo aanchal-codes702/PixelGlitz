@@ -421,36 +421,42 @@
       return { h, s: s * 100, l: l * 100 };
     }
 
+    function isSkinPixel(r, g, b) {
+      return (
+        r > 80 && g > 40 && b > 20 &&
+        r > g && r > b &&
+        Math.abs(r - g) > 12 &&
+        (Math.max(r, g, b) - Math.min(r, g, b)) > 15
+      );
+    }
+
     function classifyColorLabel(sR, sG, sB) {
       const { h, s, l } = rgbToHsl(sR, sG, sB);
-      const maxC = Math.max(sR, sG, sB);
-      const minC = Math.min(sR, sG, sB);
-      const spread = maxC - minC;
+      const spread = Math.max(sR, sG, sB) - Math.min(sR, sG, sB);
 
-      const isRedDom = sR > sG + 12 && sR > sB + 12;
-      const isBlueDom = sB > sR + 12 && sB > sG + 8;
-      const isGreenDom = sG > sR + 10 && sG > sB + 10;
+      if (l < 16 && spread < 18) return "Jet Black Top";
+      if (l > 72 && s < 22) return "Crisp White / Ivory Top";
+      if (s < 14 || spread < 16) {
+        return l < 45 ? "Charcoal Grey Top" : "Heather Grey Top";
+      }
 
-      if (l < 14 && spread < 14) {
-        return "Jet Black Top";
-      } else if (l > 74 && spread < 22) {
-        return "Crisp White / Ivory Top";
-      } else if (spread < 15) {
-        return l < 46 ? "Charcoal Grey Top" : "Heather Grey Top";
-      } else if (isRedDom && (h >= 325 || h < 18)) {
-        if (l < 44) return "Wine / Maroon Red Top";
-        if (l > 64) return "Blush Pink Top";
+      if (h >= 335 || h < 16) {
+        if (l < 38) return "Wine / Maroon Red Top";
+        if (l > 65 && s < 65) return "Blush Pink Top";
         return "Crimson Red Top";
-      } else if (h >= 18 && h < 45 && isRedDom) {
-        return l < 45 ? "Chocolate Brown / Rust Top" : "Warm Peach / Coral Top";
-      } else if (h >= 45 && h < 72) {
-        return s < 35 ? "Cream / Beige Top" : "Mustard / Yellow Top";
-      } else if (isGreenDom || (h >= 72 && h < 165)) {
-        return l < 40 ? "Emerald / Forest Green Top" : "Sage / Mint Green Top";
-      } else if (isBlueDom || (h >= 165 && h < 255)) {
-        return l < 40 ? "Navy / Dark Denim Top" : "Sky / Pastel Blue Top";
-      } else if (h >= 255 && h < 325) {
-        return l > 58 ? "Lavender / Lilac Top" : "Royal Purple / Plum Top";
+      } else if (h >= 16 && h < 42) {
+        return l < 42 ? "Chocolate Brown / Rust Top" : "Warm Peach / Coral Top";
+      } else if (h >= 42 && h < 68) {
+        return s < 32 ? "Cream / Beige Top" : "Mustard / Yellow Top";
+      } else if (h >= 68 && h < 160) {
+        if (l < 38) return "Emerald / Forest Green Top";
+        return "Sage / Mint Green Top";
+      } else if (h >= 160 && h < 195) {
+        return l < 42 ? "Teal / Sea Green Top" : "Aqua / Sea Green Top";
+      } else if (h >= 195 && h < 252) {
+        return l < 38 ? "Navy / Dark Denim Top" : "Sky / Pastel Blue Top";
+      } else if (h >= 252 && h < 310) {
+        return l > 56 ? "Lavender / Lilac Top" : "Royal Purple / Plum Top";
       } else {
         return "Rose Pink / Magenta Top";
       }
@@ -464,34 +470,49 @@
       const faceHeightPx = Math.abs(chin.y - forehead.y) * sampleCanvas.height;
 
       const sampleX = Math.floor(chin.x * sampleCanvas.width);
-      const rawY = Math.floor(chin.y * sampleCanvas.height + faceHeightPx * 0.72);
-      const sampleY = Math.min(sampleCanvas.height - 12, rawY);
+      const sampleY = Math.min(
+        sampleCanvas.height - 10,
+        Math.floor(chin.y * sampleCanvas.height + faceHeightPx * 1.15)
+      );
 
-      if (sampleY - chin.y * sampleCanvas.height < 18 || sampleX < 14 || sampleX >= sampleCanvas.width - 14) {
-        outfitFeedback.innerHTML = `<span id="outfitSwatch"></span>Move slightly back so your top is visible below your chin...`;
+      if (sampleY - chin.y * sampleCanvas.height < 26 || sampleX < 18 || sampleX >= sampleCanvas.width - 18) {
+        outfitFeedback.innerHTML = `<span id="outfitSwatch"></span>Move slightly back so your top is clearly inside the green box...`;
         return;
       }
 
-      const patch = sampleCtx.getImageData(sampleX - 10, sampleY - 6, 20, 12).data;
-      let rSum = 0, gSum = 0, bSum = 0, count = 0;
+      const patch = sampleCtx.getImageData(sampleX - 16, sampleY - 8, 32, 16).data;
+      const rVals = [], gVals = [], bVals = [];
+
       for (let i = 0; i < patch.length; i += 4) {
-        rSum += patch[i];
-        gSum += patch[i + 1];
-        bSum += patch[i + 2];
-        count++;
+        const r = patch[i], g = patch[i + 1], b = patch[i + 2];
+        if (!isSkinPixel(r, g, b)) {
+          rVals.push(r);
+          gVals.push(g);
+          bVals.push(b);
+        }
       }
 
-      const avgR = Math.round(rSum / count);
-      const avgG = Math.round(gSum / count);
-      const avgB = Math.round(bSum / count);
-      const frameLabel = classifyColorLabel(avgR, avgG, avgB);
+      if (rVals.length < 40) {
+        outfitFeedback.innerHTML = `<span id="outfitSwatch"></span>Green box is touching skin/neck — sit back slightly...`;
+        return;
+      }
 
-      outfitVoteHistory.push({ label: frameLabel, r: avgR, g: avgG, b: avgB });
+      const median = (arr) => {
+        const sorted = [...arr].sort((a, b) => a - b);
+        return sorted[Math.floor(sorted.length / 2)];
+      };
 
-      const progress = Math.min(100, Math.round((outfitVoteHistory.length / 8) * 100));
-      outfitFeedback.innerHTML = `<span id="outfitSwatch" style="background:rgb(${avgR},${avgG},${avgB});"></span>Scanning top color (${progress}%)...`;
+      const medR = median(rVals);
+      const medG = median(gVals);
+      const medB = median(bVals);
+      const frameLabel = classifyColorLabel(medR, medG, medB);
 
-      if (outfitVoteHistory.length >= 8) {
+      outfitVoteHistory.push({ label: frameLabel, r: medR, g: medG, b: medB });
+
+      const progress = Math.min(100, Math.round((outfitVoteHistory.length / 14) * 100));
+      outfitFeedback.innerHTML = `<span id="outfitSwatch" style="background:rgb(${medR},${medG},${medB});"></span>Scanning top color (${progress}%)...`;
+
+      if (outfitVoteHistory.length >= 14) {
         const counts = {};
         outfitVoteHistory.forEach(v => { counts[v.label] = (counts[v.label] || 0) + 1; });
 
@@ -504,7 +525,7 @@
           }
         }
 
-        if (maxVotes >= 5) {
+        if (maxVotes >= 9) {
           const matchingFrames = outfitVoteHistory.filter(v => v.label === winnerLabel);
           const sR = Math.round(matchingFrames.reduce((a, c) => a + c.r, 0) / matchingFrames.length);
           const sG = Math.round(matchingFrames.reduce((a, c) => a + c.g, 0) / matchingFrames.length);
@@ -514,7 +535,7 @@
           outfitInput.value = winnerLabel;
           coordinateOutfitPalette(winnerLabel, `rgb(${sR}, ${sG}, ${sB})`, true);
         } else {
-          outfitVoteHistory.splice(0, 3);
+          outfitVoteHistory.splice(0, 5);
         }
       }
     }
@@ -553,7 +574,7 @@
       } else if (lower.includes("pink") || lower.includes("lavender") || lower.includes("lilac") || lower.includes("pastel") || lower.includes("sky") || lower.includes("mint") || lower.includes("floral") || lower.includes("blush")) {
         temp = "cool"; boldness = "soft"; recBlush = "sakura"; recLiner = "espresso";
         desc = "Soft Pastel/Floral Palette → Soft espresso liner + sakura blush";
-      } else if (lower.includes("yellow") || lower.includes("orange") || lower.includes("peach") || lower.includes("gold") || lower.includes("mustard") || lower.includes("beige") || lower.includes("brown") || lower.includes("cream") || lower.includes("olive") || lower.includes("green") || lower.includes("coral")) {
+      } else if (lower.includes("yellow") || lower.includes("orange") || lower.includes("peach") || lower.includes("gold") || lower.includes("mustard") || lower.includes("beige") || lower.includes("brown") || lower.includes("cream") || lower.includes("olive") || lower.includes("green") || lower.includes("coral") || lower.includes("teal") || lower.includes("aqua")) {
         temp = "warm"; boldness = lower.includes("gold") || lower.includes("emerald") ? "bold" : "medium";
         recBlush = lower.includes("gold") || lower.includes("brown") ? "terracotta" : "peach";
         recLiner = lower.includes("gold") || lower.includes("emerald") ? "black" : "espresso";
@@ -917,13 +938,13 @@ Task:
             const forehead = landmarks[10];
             const faceH = Math.abs(chin.y - forehead.y) * canvasElement.height;
             const boxX = chin.x * canvasElement.width;
-            const boxY = Math.min(canvasElement.height - 24, chin.y * canvasElement.height + faceH * 0.72);
+            const boxY = Math.min(canvasElement.height - 16, chin.y * canvasElement.height + faceH * 1.15);
 
             canvasCtx.save();
             canvasCtx.strokeStyle = "#34d399";
             canvasCtx.setLineDash([4, 3]);
             canvasCtx.lineWidth = 2;
-            canvasCtx.strokeRect(boxX - 22, boxY - 14, 44, 28);
+            canvasCtx.strokeRect(boxX - 32, boxY - 16, 64, 32);
             canvasCtx.restore();
           }
 
@@ -1133,7 +1154,7 @@ Task:
         await video.play();
 
         statusText.innerText = "Warming up camera exposure...";
-        setTimeout(() => { cameraWarmupDone = true; }, 1200);
+        setTimeout(() => { cameraWarmupDone = true; }, 2200);
 
         async function processFrame() {
           if (video.readyState >= 2) {
